@@ -175,7 +175,7 @@ export function OverviewPageClient({
                 )}
               </p>
               <p className="mt-1 text-xs text-muted">
-                {item.error ? "API data unavailable" : note}
+                {item.error ? "Data unavailable" : note}
               </p>
               {item.error && (
                 <p
@@ -313,7 +313,7 @@ export function OverviewPageClient({
           </div>
           <div className="mt-4 rounded-lg bg-slate-50 px-3.5 py-3">
             <p className="text-[11px] leading-relaxed text-slate-500">
-              Data syncs with your API every 30 seconds. Use the refresh control
+              Data refreshes every 30 seconds. Use the refresh control
               to check for updates now.
             </p>
           </div>

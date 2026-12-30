@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Boxes,
+  Box,
   ChevronLeft,
   ChevronRight,
   Grid2X2,
@@ -13,7 +14,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { logoutAction } from "@/lib/auth-actions";
 
@@ -22,13 +23,15 @@ const navigation = [
   { label: "Products", href: "/products", icon: Boxes },
   { label: "Categories", href: "/categories", icon: Grid2X2 },
   { label: "Warehouses", href: "/warehouses", icon: MapPin },
+  { label: "Units", href: "/units", icon: Box },
   { label: "Users", href: "/users", icon: Users },
 ];
 
 const subscribeToPathname = () => () => {};
 
-export function DashboardShell({ children }: {
+export function DashboardShell({ children, tokenExpiresAt }: {
   children: ReactNode;
+  tokenExpiresAt: number | null;
 }) {
   const currentPathname = usePathname();
   const pathname = useSyncExternalStore(
@@ -38,6 +41,27 @@ export function DashboardShell({ children }: {
   );
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    if (tokenExpiresAt === null) return;
+
+    let timeout: number;
+    const checkExpiration = () => {
+      const remaining = tokenExpiresAt - Date.now();
+      if (remaining <= 0) {
+        void logoutAction();
+        return;
+      }
+
+      timeout = window.setTimeout(
+        checkExpiration,
+        Math.min(remaining, 2_147_000_000),
+      );
+    };
+
+    checkExpiration();
+    return () => window.clearTimeout(timeout);
+  }, [tokenExpiresAt]);
 
   const isCollapsed = collapsed && !mobileOpen;
   const sidebar = (

@@ -1,10 +1,42 @@
 import "server-only";
 
 import { cookies } from "next/headers";
-import { apiRequest, type ApiRecord } from "@/lib/api";
+import { redirect } from "next/navigation";
+import { ApiError, apiRequest, type ApiRecord } from "@/lib/api";
 
 export const API_TOKEN_COOKIE = "admin-api-token";
 export const API_USER_COOKIE = "admin-api-user";
+
+export function getTokenExpiresAt(token: string): number | null {
+  const payloadSegment = token.split(".")[1];
+  if (!payloadSegment) return null;
+
+  try {
+    const payload: unknown = JSON.parse(
+      Buffer.from(payloadSegment, "base64url").toString("utf8"),
+    );
+    if (
+      !payload ||
+      typeof payload !== "object" ||
+      !("exp" in payload) ||
+      typeof payload.exp !== "number" ||
+      !Number.isFinite(payload.exp) ||
+      payload.exp <= 0
+    ) {
+      return null;
+    }
+
+    return payload.exp * 1000;
+  } catch {
+    return null;
+  }
+}
+
+export async function redirectIfUnauthorized(error: unknown): Promise<void> {
+  if (!(error instanceof ApiError) || error.status !== 401) return;
+
+  redirect("/api/auth/logout?reason=session-expired");
+}
 
 export type CollectionData<T extends ApiRecord = ApiRecord> = {
   records: T[];
@@ -15,6 +47,9 @@ export type CollectionData<T extends ApiRecord = ApiRecord> = {
 const READ_ENDPOINTS = new Set([
   "/api/products",
   "/api/categories",
+  "/api/colors",
+  "/api/locations",
+  "/api/units",
   "/api/warehouses",
   "/api/users",
   "/api/users?role=Storekeeper",
@@ -25,6 +60,7 @@ const READ_ENDPOINTS = new Set([
 const MUTATION_METHODS: Record<string, ReadonlySet<string>> = {
   "/api/products": new Set(["POST", "PUT"]),
   "/api/categories": new Set(["POST", "PUT", "DELETE"]),
+  "/api/units": new Set(["POST", "PUT"]),
   "/api/subCategories": new Set(["POST", "PUT", "DELETE"]),
   "/api/warehouses": new Set(["POST", "PUT"]),
   "/api/users": new Set(["POST", "PUT", "DELETE"]),
@@ -74,6 +110,7 @@ export async function mutateServerCollection(
     );
     return { ok: true };
   } catch (error) {
+    await redirectIfUnauthorized(error);
     return {
       ok: false,
       error: error instanceof Error ? error.message : "The API request failed.",
@@ -107,6 +144,7 @@ export async function getServerCollection<T extends ApiRecord = ApiRecord>(
       lastUpdated: new Date().toISOString(),
     };
   } catch (error) {
+    await redirectIfUnauthorized(error);
     return {
       records: [],
       error: error instanceof Error
@@ -135,6 +173,7 @@ export async function getServerUser<T extends ApiRecord = ApiRecord>(
       lastUpdated: new Date().toISOString(),
     };
   } catch (error) {
+    await redirectIfUnauthorized(error);
     return {
       record: null,
       error: error instanceof Error ? error.message : "Could not load this user.",

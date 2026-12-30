@@ -134,7 +134,7 @@ export function EntityTable<T extends ApiRecord>({
                   <tr>
                     <td colSpan={columns.length + (hasActions ? 1 : 0)} className="px-5 py-14 text-center">
                       <p className="text-sm font-medium text-slate-700">
-                        {query ? "No matching records" : `No ${entityLabel} returned by the API`}
+                        {query ? "No matching records" : `No ${entityLabel}`}
                       </p>
                       {query && <p className="mt-1 text-xs text-muted">Try another search term.</p>}
                     </td>

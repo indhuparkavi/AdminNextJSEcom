@@ -75,7 +75,7 @@ export default async function LoginPage({
           <Button action={loginAction} label="Sign In" />
         </form>
         <p className="mt-5 text-[11px] leading-relaxed text-slate-500">
-          Your credentials are sent securely to the login API. Your token and
+          Your credentials are sent securely during sign-in. Your token and
           user details are stored in HTTP-only session cookies.
         </p>
       </section>

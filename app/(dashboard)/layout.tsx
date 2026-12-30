@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { DashboardShell } from "@/components/dashboard-shell";
-import { getApiToken } from "@/lib/server-api";
+import { getApiToken, getTokenExpiresAt } from "@/lib/server-api";
 
 export default async function DashboardLayout({
   children,
@@ -11,5 +11,9 @@ export default async function DashboardLayout({
   const token = await getApiToken();
   if (!token) redirect("/login");
 
-  return <DashboardShell>{children}</DashboardShell>;
+  return (
+    <DashboardShell tokenExpiresAt={getTokenExpiresAt(token)}>
+      {children}
+    </DashboardShell>
+  );
 }

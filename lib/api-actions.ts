@@ -2,7 +2,11 @@
 
 import { cookies } from "next/headers";
 import { apiRequest, type ApiRecord } from "@/lib/api";
-import { API_TOKEN_COOKIE, isReadableEndpoint } from "@/lib/server-api";
+import {
+  API_TOKEN_COOKIE,
+  isReadableEndpoint,
+  redirectIfUnauthorized,
+} from "@/lib/server-api";
 
 export type ActionResult<T> =
   | { ok: true; data: T }
@@ -25,6 +29,7 @@ export async function readApiCollection(
     }
     return { ok: true, data: data as ApiRecord[] };
   } catch (error) {
+    await redirectIfUnauthorized(error);
     return {
       ok: false,
       error: error instanceof Error ? error.message : `Could not load ${endpoint}.`,

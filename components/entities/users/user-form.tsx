@@ -60,7 +60,7 @@ export function UserForm({
             </option>
           ))}
         </select>
-        {!roles.length && <span className="mt-1 block text-[11px] font-normal text-amber-700">No roles are available. Check API access.</span>}
+        {!roles.length && <span className="mt-1 block text-[11px] font-normal text-amber-700">No roles are available.</span>}
       </label>
       <div className="border-b border-line pb-2 sm:col-span-2">
         <h2 className="text-sm font-semibold text-ink">Addresses</h2>

@@ -1,5 +1,5 @@
-import type { ApiRecord } from "@/lib/api";
-import { getServerCollection } from "@/lib/server-api";
+import { apiRequest, type ApiRecord } from "@/lib/api";
+import { getApiToken, getServerCollection } from "@/lib/server-api";
 import { ProductForm } from "./product-form";
 import { ProductsTable, type ProductRecord } from "./products-table";
 
@@ -15,13 +15,38 @@ export async function ProductsPage({
   searchParams?: SearchParams;
 }) {
   const params = (await searchParams) ?? {};
-  const [products, subcategories] = await Promise.all([
+  const [products, subcategories, colors, locations] = await Promise.all([
     getServerCollection<ProductRecord>("/api/products"),
     getServerCollection<ApiRecord>("/api/subCategories"),
+    getServerCollection<ApiRecord>("/api/colors"),
+    getServerCollection<ApiRecord>("/api/locations"),
   ]);
+  let productRecords = products.records;
+  let productError = products.error;
+  if (!productError && products.records.length) {
+    try {
+      const token = await getApiToken();
+      productRecords = await Promise.all(
+        products.records.map((product) => {
+          if (!product.id) {
+            throw new Error("A product ID is missing, so its inventory details cannot be loaded.");
+          }
+          return apiRequest<ProductRecord>(
+            `/api/products/${encodeURIComponent(product.id)}`,
+            {},
+            token,
+          );
+        }),
+      );
+    } catch (error) {
+      productError = error instanceof Error
+        ? `Could not load product inventory details: ${error.message}`
+        : "Could not load product inventory details.";
+    }
+  }
   const query = first(params.q);
   const page = Number(first(params.page)) || 1;
-  console.log(subcategories);
+  const formOptionsError = [colors.error, locations.error].filter(Boolean).join(" ");
   return (
     <>
       <header className="mb-7">
@@ -32,7 +57,7 @@ export async function ProductsPage({
           Products
         </h1>
         <p className="mt-1.5 text-sm text-muted">
-          Manage products returned by the products API.
+          Manage products in your catalog.
         </p>
       </header>
       {first(params.error) && (
@@ -52,12 +77,19 @@ export async function ProductsPage({
         </p>
       )}
       <ProductsTable
-        records={products.records}
-        error={products.error}
+        records={productRecords}
+        locations={locations.records}
+        error={productError}
         query={query}
         page={page}
         renderCreate={
-          <ProductForm product={null} subcategories={subcategories.records} />
+          <ProductForm
+            product={null}
+            subcategories={subcategories.records}
+            colors={colors.records}
+            locations={locations.records}
+            optionsError={formOptionsError}
+          />
         }
         renderActions={(product) => (
           <details className="text-left">
@@ -69,6 +101,9 @@ export async function ProductsPage({
                 <ProductForm
                   product={product}
                   subcategories={subcategories.records}
+                  colors={colors.records}
+                  locations={locations.records}
+                  optionsError={formOptionsError}
                   id={product.id}
                 />
               </div>

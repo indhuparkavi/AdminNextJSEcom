@@ -3,7 +3,11 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ApiError, apiRequest } from "@/lib/api";
-import { API_TOKEN_COOKIE, API_USER_COOKIE } from "@/lib/server-api";
+import {
+  API_TOKEN_COOKIE,
+  API_USER_COOKIE,
+  getTokenExpiresAt,
+} from "@/lib/server-api";
 
 function getToken(value: unknown): string | null {
   if (typeof value === "string" && value.trim()) return value.trim();
@@ -48,6 +52,10 @@ export async function loginAction(formData: FormData): Promise<never> {
   if (!token) {
     redirect("/login?error=The%20login%20API%20did%20not%20return%20an%20access%20token.");
   }
+  const expiresAt = getTokenExpiresAt(token);
+  if (expiresAt !== null && expiresAt <= Date.now()) {
+    redirect("/login?error=The%20login%20API%20returned%20an%20expired%20access%20token.");
+  }
 
   let user: unknown;
   try {
@@ -70,6 +78,7 @@ export async function loginAction(formData: FormData): Promise<never> {
     secure: process.env.NODE_ENV === "production",
     sameSite: "strict" as const,
     path: "/",
+    ...(expiresAt === null ? {} : { expires: new Date(expiresAt) }),
   };
   cookieStore.set(API_TOKEN_COOKIE, token, cookieOptions);
   cookieStore.set(API_USER_COOKIE, JSON.stringify(user), cookieOptions);

@@ -31,18 +31,61 @@ export async function saveProductAction(formData: FormData): Promise<never> {
   const name = field(formData, "name");
   const description = field(formData, "description");
   const subCategoryId = field(formData, "subCategoryId");
-  if (!name || !description || !subCategoryId) {
-    redirect("/products?error=Name%2C%20description%2C%20and%20subcategory%20are%20required.");
+  const colorId = field(formData, "colorId");
+  const locationId = field(formData, "locationId");
+  const price = Number(field(formData, "price"));
+  const quantityTotal = Number(field(formData, "quantityTotal"));
+  const quantityAvailable = Number(field(formData, "quantityAvailable"));
+  const quantityReserved = Number(field(formData, "quantityReserved") || "0");
+  const quantityOrdered = Number(field(formData, "quantityOrdered") || "0");
+  const stockStatus = field(formData, "stockStatus");
+  const image = field(formData, "image");
+  const requiredQuantityFields = [
+    ["price", price],
+    ["quantityTotal", quantityTotal],
+    ["quantityAvailable", quantityAvailable],
+  ] as const;
+
+  if (
+    !name || !description || !subCategoryId || !colorId || !locationId ||
+    !image || !stockStatus ||
+    requiredQuantityFields.some(([name, value]) => !field(formData, name) || !Number.isFinite(value)) ||
+    [price, quantityTotal, quantityAvailable, quantityReserved, quantityOrdered]
+      .some((value) => !Number.isFinite(value) || value < 0) ||
+    quantityAvailable > quantityTotal
+  ) {
+    redirect("/products?error=Enter%20valid%20product%2C%20variant%2C%20and%20stock%20details.");
   }
   const common = {
     name,
     description,
     ...(field(formData, "type") ? { type: field(formData, "type") } : {}),
-    ...(field(formData, "color") ? { color: field(formData, "color") } : {}),
   };
-  const payload = id
-    ? { ...common, subCategoryId }
-    : { ...common, subCategory: { id: subCategoryId } };
+  const variantId = field(formData, "variantId");
+  const stockId = field(formData, "stockId");
+  const stock = {
+    ...(stockId ? { id: stockId } : {}),
+    locationId,
+    quantityTotal,
+    quantityAvailable,
+    quantityReserved,
+    quantityOrdered,
+    status: stockStatus,
+  };
+  const variant = {
+    ...(variantId ? { id: variantId } : {}),
+    colorId,
+    price,
+    image,
+    type: field(formData, "variantType"),
+    ...(stockId ? { stockId } : {}),
+  };
+  const payload = {
+    ...common,
+    subCategory: { id: subCategoryId },
+    stock,
+    variant,
+  };
   return finishMutation("/api/products", id ? "PUT" : "POST", id, payload, "/products", id ? "Product updated." : "Product created.");
 }
 
@@ -78,6 +121,48 @@ export async function saveSubCategoryAction(formData: FormData): Promise<never> 
 export async function deleteSubCategoryAction(formData: FormData): Promise<never> {
   const id = field(formData, "id");
   return finishMutation("/api/subCategories", "DELETE", id, undefined, "/categories", "Subcategory deleted.");
+}
+
+export async function saveUnitAction(formData: FormData): Promise<never> {
+  const id = field(formData, "id") || null;
+  const name = field(formData, "name");
+  const warehouseId = field(formData, "warehouseId");
+  const storageCapacity = Number(field(formData, "storageCapacity"));
+  const storageAvailable = Number(field(formData, "storageAvailable"));
+  const status = field(formData, "status");
+  const storageType = field(formData, "storageType")
+    .split(",")
+    .map((type) => type.trim())
+    .filter(Boolean);
+
+  if (
+    !name ||
+    !warehouseId ||
+    !status ||
+    !storageType.length ||
+    !field(formData, "storageCapacity") ||
+    !field(formData, "storageAvailable") ||
+    !Number.isFinite(storageCapacity) ||
+    !Number.isFinite(storageAvailable) ||
+    storageCapacity < 0 ||
+    storageAvailable < 0 ||
+    storageAvailable > storageCapacity
+  ) {
+    redirect("/units?error=Enter%20valid%20unit%20details%20and%20ensure%20available%20storage%20does%20not%20exceed%20capacity.");
+  }
+
+  if (!["Active", "InActive", "Maintence"].includes(status)) {
+    redirect("/units?error=Choose%20a%20valid%20unit%20status.");
+  }
+
+  return finishMutation(
+    "/api/units",
+    id ? "PUT" : "POST",
+    id,
+    { name, warehouseId, storageCapacity, storageAvailable, storageType, status },
+    "/units",
+    id ? "Unit updated." : "Unit created.",
+  );
 }
 
 export async function saveWarehouseAction(
