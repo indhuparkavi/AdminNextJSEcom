@@ -13,7 +13,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { logoutAction } from "@/lib/auth-actions";
 
@@ -25,10 +25,17 @@ const navigation = [
   { label: "Users", href: "/users", icon: Users },
 ];
 
+const subscribeToPathname = () => () => {};
+
 export function DashboardShell({ children }: {
   children: ReactNode;
 }) {
-  const pathname = usePathname();
+  const currentPathname = usePathname();
+  const pathname = useSyncExternalStore(
+    subscribeToPathname,
+    () => currentPathname,
+    () => null,
+  );
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -145,11 +152,11 @@ export function DashboardShell({ children }: {
               <span>Workspace</span>
               <span>/</span>
               <span className="font-medium capitalize text-slate-700">
-                {pathname === "/" ? "Overview" : pathname.slice(1)}
+                {pathname === null ? "" : pathname === "/" ? "Overview" : pathname.slice(1)}
               </span>
             </div>
             <span className="text-sm font-semibold text-ink sm:hidden">
-              {pathname === "/" ? "Overview" : pathname.slice(1)}
+              {pathname === null ? "" : pathname === "/" ? "Overview" : pathname.slice(1)}
             </span>
           </div>
           <div className="flex items-center gap-2 sm:gap-3">

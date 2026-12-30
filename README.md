@@ -22,10 +22,11 @@ App Router pages fetch their initial collection data on the server. Entity table
 | --- | --- | --- | --- | --- |
 | Products | `GET /api/products` | `POST /api/products` | `PUT /api/products/:id` | Not registered |
 | Categories | `GET /api/categories` | `POST /api/categories` | `PUT /api/categories/:id` | `DELETE /api/categories/:id` |
+| Subcategories | `GET /api/subCategories` | `POST /api/subCategories` | `PUT /api/subCategories/:id` | `DELETE /api/subCategories/:id` |
 | Warehouses | `GET /api/warehouses` | `POST /api/warehouses` | `PUT /api/warehouses/:id` | Not registered |
 | Users | `GET /api/users` (admin only) | `POST /api/users` | No `PUT /api/users/:id` | `DELETE /api/users/:id` (soft-deactivate) |
 
-Forms use fields from the backend entities: product name, description, type, color, and subcategory; category name; warehouse capacity, contact, and status with nested Location and Address data; and user role, email, and contact. Subcategory and role choices are fetched from the API and require a valid bearer token. Product updates submit `subCategoryId` because the current `ProductPersistor.update` writes directly to the product model.
+Forms use fields from the backend entities: product name, description, type, color, and subcategory; category name; subcategory name and parent `categoryId`; warehouse capacity, contact, and status with nested Location and Address data; and user role, email, and contact. The Categories page displays subcategories under their parent category and supports creating, editing, and deleting them. Subcategory and role choices are fetched from the API and require a valid bearer token. Product updates submit `subCategoryId` because the current `ProductPersistor.update` writes directly to the product model.
 
 The supplied backend has route limitations that are surfaced as API errors rather than hidden with mock data: the location router is not mounted in `index.ts`; product and warehouse deletion and user profile editing are not registered. The current `createUser` business method also does not resolve after creating a user, so the frontend eventually reports a request timeout until that handler returns. Protected user, warehouse, role, location, and subcategory routes require a valid bearer token.
 

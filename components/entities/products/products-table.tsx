@@ -19,12 +19,6 @@ const columns: EntityColumn<ProductRecord>[] = [
     cell: (product) => <div className="min-w-0"><p className="truncate font-semibold text-slate-800">{product.name}</p><p className="mt-1 truncate text-[11px] text-slate-400">{product.description}</p></div>,
     searchValue: (product) => `${product.name ?? ""} ${product.description ?? ""}`,
   },
-  {
-    key: "subCategoryId",
-    header: "Subcategory ID",
-    cell: (product) => <span className="block max-w-[220px] truncate font-mono text-[10px]">{product.subCategoryId}</span>,
-    searchValue: (product) => product.subCategoryId ?? "",
-  },
   { key: "type", header: "Type", cell: (product) => product.type || "—", searchValue: (product) => product.type ?? "" },
   { key: "color", header: "Color", cell: (product) => product.color || "—", searchValue: (product) => product.color ?? "" },
   { key: "createdAt", header: "Created", cell: (product) => formatDate(product.createdAt) },
@@ -35,7 +29,7 @@ export function ProductsTable(props: {
   error: string;
   query: string;
   page: number;
-  lastUpdated: string | null;
+  renderCreate: React.ReactNode;
   renderActions: (record: ProductRecord) => React.ReactNode;
 }) {
   return <EntityTable {...props} columns={columns} entityLabel="products" route="/products" />;

@@ -118,9 +118,10 @@ export function OverviewPageClient({
           {lastUpdated && (
             <span className="text-[11px] text-slate-400">
               Updated{" "}
-              {lastUpdated.toLocaleTimeString([], {
+              {lastUpdated.toLocaleTimeString("en-US", {
                 hour: "2-digit",
                 minute: "2-digit",
+                timeZone: "UTC",
               })}
             </span>
           )}
@@ -170,7 +171,7 @@ export function OverviewPageClient({
                 ) : item.count === null ? (
                   "—"
                 ) : (
-                  item.count.toLocaleString()
+                  item.count.toLocaleString("en-US")
                 )}
               </p>
               <p className="mt-1 text-xs text-muted">
@@ -244,7 +245,7 @@ export function OverviewPageClient({
                   </div>
                   <span className="hidden shrink-0 text-[10px] text-slate-400 sm:inline">
                     {product.createdAt
-                      ? new Date(String(product.createdAt)).toLocaleDateString()
+                      ? new Date(String(product.createdAt)).toLocaleDateString("en-US", { timeZone: "UTC" })
                       : "—"}
                   </span>
                 </div>

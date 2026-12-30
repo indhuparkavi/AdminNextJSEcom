@@ -58,7 +58,32 @@ export async function deleteCategoryAction(formData: FormData): Promise<never> {
   return finishMutation("/api/categories", "DELETE", id, undefined, "/categories", "Category deleted.");
 }
 
-export async function saveWarehouseAction(formData: FormData): Promise<never> {
+export async function saveSubCategoryAction(formData: FormData): Promise<never> {
+  const id = field(formData, "id") || null;
+  const name = field(formData, "name");
+  const categoryId = field(formData, "categoryId");
+  if (!name || !categoryId) {
+    redirect("/categories?error=Subcategory%20name%20and%20category%20are%20required.");
+  }
+  return finishMutation(
+    "/api/subCategories",
+    id ? "PUT" : "POST",
+    id,
+    { name, categoryId },
+    "/categories",
+    id ? "Subcategory updated." : "Subcategory created.",
+  );
+}
+
+export async function deleteSubCategoryAction(formData: FormData): Promise<never> {
+  const id = field(formData, "id");
+  return finishMutation("/api/subCategories", "DELETE", id, undefined, "/categories", "Subcategory deleted.");
+}
+
+export async function saveWarehouseAction(
+  _previousError: string | null,
+  formData: FormData,
+): Promise<string | null> {
   const id = field(formData, "id") || null;
   const name = field(formData, "name");
   const status = field(formData, "status");
@@ -71,17 +96,19 @@ export async function saveWarehouseAction(formData: FormData): Promise<never> {
     ["storageCapacity", "storageAvailable", "storageOccupied"].some((name) => !field(formData, name)) ||
     [capacity, available, occupied].some((value) => !Number.isFinite(value) || value < 0)
   ) {
-    redirect("/warehouses?error=Enter%20a%20valid%20name%2C%20status%2C%20and%20storage%20values.");
+    return "Enter a valid name, status, and storage values.";
   }
   if (available + occupied > capacity) {
-    redirect("/warehouses?error=Available%20plus%20occupied%20storage%20cannot%20exceed%20capacity.");
+    return "Available plus occupied storage cannot exceed capacity.";
   }
 
   const locationId = field(formData, "locationId");
   const location = {
+    ...(locationId ? { id: locationId } : {}),
     name: field(formData, "locationName"),
     locationType: field(formData, "locationType"),
     address: {
+      addressType: "WAREHOUSE",
       street: field(formData, "street"),
       city: field(formData, "city"),
       state: field(formData, "state"),
@@ -89,14 +116,14 @@ export async function saveWarehouseAction(formData: FormData): Promise<never> {
       zip: field(formData, "zip"),
     },
   };
-  if (!id && location.locationType !== "UNIT" && location.locationType !== "SHOP") {
-    redirect("/warehouses?error=Choose%20a%20valid%20location%20type.");
+  if (location.locationType !== "UNIT" && location.locationType !== "SHOP") {
+    return "Choose a valid location type.";
   }
-  if (id && !locationId) redirect("/warehouses?error=Location%20ID%20is%20required.");
-  if (!id && Object.values(location.address).some((value) => !value)) {
-    redirect("/warehouses?error=Complete%20all%20warehouse%20location%20address%20fields.");
+  if (id && !locationId) return "Location ID is required.";
+  if (Object.values(location.address).some((value) => !value)) {
+    return "Complete all warehouse location address fields.";
   }
-  if (!id && !location.name) redirect("/warehouses?error=Location%20name%20is%20required.");
+  if (!location.name) return "Location name is required.";
 
   const payload = {
     name,
@@ -105,24 +132,87 @@ export async function saveWarehouseAction(formData: FormData): Promise<never> {
     storageAvailable: available,
     storageOccupied: occupied,
     ...(field(formData, "contactNo") ? { contactNo: field(formData, "contactNo") } : {}),
-    ...(field(formData, "supervisorId") ? { supervisorId: field(formData, "supervisorId") } : {}),
-    ...(id ? { locationId } : { location }),
+    ...(field(formData, "userId")
+      ? id
+        ? { supervisorId: field(formData, "userId") }
+        : { userId: field(formData, "userId") }
+      : {}),
+    ...(id ? { locationId, location } : { location }),
   };
-  return finishMutation("/api/warehouses", id ? "PUT" : "POST", id, payload, "/warehouses", id ? "Warehouse updated." : "Warehouse created.");
+  const result = await mutateServerCollection(
+    "/api/warehouses",
+    id ? "PUT" : "POST",
+    id,
+    payload,
+  );
+  if (!result.ok) return result.error;
+
+  revalidatePath("/warehouses");
+  redirect(
+    `/warehouses?success=${encodeURIComponent(id ? "Warehouse updated." : "Warehouse created.")}`,
+  );
 }
 
 export async function createUserAction(formData: FormData): Promise<never> {
+  const payload = userPayload(formData);
+  if (!payload || !payload.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email) || !payload.contact || !payload.profile.name || !payload.role.id) {
+    redirect("/users?error=Name%2C%20email%2C%20contact%2C%20and%20role%20are%20required.");
+  }
+  if (!payload.addresses.length) {
+    redirect("/users?error=Add%20at%20least%20one%20address.");
+  }
+  return finishMutation("/api/users", "POST", null, payload, "/users", "User created.");
+}
+
+export async function saveUserAction(formData: FormData): Promise<never> {
+  const id = field(formData, "id");
+  const payload = userPayload(formData);
+  if (!id) redirect("/users?error=A%20user%20ID%20is%20required.");
+  if (!payload || !payload.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email) || !payload.contact || !payload.profile.name || !payload.role.id) {
+    redirect(`/users/${encodeURIComponent(id)}?error=${encodeURIComponent("Name, email, contact, and role are required.")}`);
+  }
+  return finishMutation("/api/users", "PUT", id, payload, `/users/${encodeURIComponent(id)}`, "User updated.");
+}
+
+function userPayload(formData: FormData) {
   const email = field(formData, "email");
   const contact = field(formData, "contact");
+  const name = field(formData, "name");
   const roleId = field(formData, "roleId");
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !contact || !roleId) {
-    redirect("/users?error=Email%2C%20contact%2C%20and%20role%20are%20required.");
-  }
-  return finishMutation("/api/users", "POST", null, {
+  const count = Number(field(formData, "addressesCount"));
+  if (!Number.isInteger(count) || count < 0) return null;
+
+  const addresses = Array.from({ length: count }, (_, index) => {
+    const addressField = (name: string) => field(formData, `address_${index}_${name}`);
+    return {
+      ...(addressField("id") ? { id: addressField("id") } : {}),
+      addressType: addressField("addressType"),
+      street: addressField("street"),
+      city: addressField("city"),
+      state: addressField("state"),
+      country: addressField("country"),
+      zip: addressField("zip"),
+      isDefault: formData.get(`address_${index}_isDefault`) === "true",
+    };
+  });
+
+  return {
+    name,
     email,
     contact,
     role: { id: roleId },
-  }, "/users", "User created.");
+    profile: {
+      name,
+      email,
+      contact,
+      gender: field(formData, "gender"),
+      ...(field(formData, "dob") ? { dob: field(formData, "dob") } : {}),
+      gst: field(formData, "gst"),
+      pan: field(formData, "pan"),
+      businessType: field(formData, "businessType"),
+    },
+    addresses,
+  };
 }
 
 export async function deactivateUserAction(formData: FormData): Promise<never> {

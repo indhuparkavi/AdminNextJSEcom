@@ -23,5 +23,7 @@ export function getEntityName(value: unknown): string {
 export function formatDate(value: unknown): string {
   if (typeof value !== "string" && !(value instanceof Date)) return "—";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString();
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : date.toLocaleDateString("en-US", { timeZone: "UTC" });
 }

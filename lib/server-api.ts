@@ -17,6 +17,7 @@ const READ_ENDPOINTS = new Set([
   "/api/categories",
   "/api/warehouses",
   "/api/users",
+  "/api/users?role=Storekeeper",
   "/api/roles",
   "/api/subCategories",
 ]);
@@ -24,8 +25,9 @@ const READ_ENDPOINTS = new Set([
 const MUTATION_METHODS: Record<string, ReadonlySet<string>> = {
   "/api/products": new Set(["POST", "PUT"]),
   "/api/categories": new Set(["POST", "PUT", "DELETE"]),
+  "/api/subCategories": new Set(["POST", "PUT", "DELETE"]),
   "/api/warehouses": new Set(["POST", "PUT"]),
-  "/api/users": new Set(["POST", "DELETE"]),
+  "/api/users": new Set(["POST", "PUT", "DELETE"]),
 };
 
 export function isReadableEndpoint(endpoint: string): boolean {
@@ -81,6 +83,7 @@ export async function mutateServerCollection(
 
 export async function getServerCollection<T extends ApiRecord = ApiRecord>(
   endpoint: string,
+  { nullAsEmpty = false }: { nullAsEmpty?: boolean } = {},
 ): Promise<CollectionData<T>> {
   if (!isReadableEndpoint(endpoint)) {
     throw new Error(`Unsupported API collection: ${endpoint}`);
@@ -88,6 +91,13 @@ export async function getServerCollection<T extends ApiRecord = ApiRecord>(
 
   try {
     const result = await apiRequest<unknown>(endpoint, {}, await requestToken());
+    if (result === null && nullAsEmpty) {
+      return {
+        records: [],
+        error: "",
+        lastUpdated: new Date().toISOString(),
+      };
+    }
     if (!Array.isArray(result)) {
       throw new Error(`Expected an array response from ${endpoint}.`);
     }
@@ -102,6 +112,32 @@ export async function getServerCollection<T extends ApiRecord = ApiRecord>(
       error: error instanceof Error
         ? error.message
         : `Could not load ${endpoint}.`,
+      lastUpdated: null,
+    };
+  }
+}
+
+export async function getServerUser<T extends ApiRecord = ApiRecord>(
+  id: string,
+): Promise<{ record: T | null; error: string; lastUpdated: string | null }> {
+  if (!id.trim()) {
+    return { record: null, error: "A user ID is required.", lastUpdated: null };
+  }
+
+  try {
+    const record = await apiRequest<unknown>(`/api/users/${encodeURIComponent(id)}`, {}, await requestToken());
+    if (!record || typeof record !== "object" || Array.isArray(record)) {
+      throw new Error("Expected a user object from the users API.");
+    }
+    return {
+      record: record as T,
+      error: "",
+      lastUpdated: new Date().toISOString(),
+    };
+  } catch (error) {
+    return {
+      record: null,
+      error: error instanceof Error ? error.message : "Could not load this user.",
       lastUpdated: null,
     };
   }

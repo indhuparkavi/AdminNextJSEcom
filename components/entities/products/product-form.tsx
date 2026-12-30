@@ -1,5 +1,6 @@
 import type { ApiRecord } from "@/lib/api";
 import { saveProductAction } from "@/lib/crud-actions";
+import { PopupCloseButton } from "../shared/popup-close-button";
 import type { ProductRecord } from "./products-table";
 
 export function ProductForm({
@@ -13,6 +14,7 @@ export function ProductForm({
 }) {
   return (
     <form action={saveProductAction} className="grid gap-4 rounded-xl border border-line bg-white p-5 sm:grid-cols-2">
+      <div className="flex justify-end sm:col-span-2"><PopupCloseButton /></div>
       {id && <input type="hidden" name="id" value={id} />}
       <label className="block text-xs font-semibold text-slate-700">
         Name

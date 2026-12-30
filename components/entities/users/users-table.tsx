@@ -11,7 +11,23 @@ export type UserRecord = ApiRecord & {
     name?: string;
     contact?: string;
     email?: string;
+    gender?: string;
+    dob?: string;
+    gst?: string;
+    pan?: string;
+    businessType?: string;
   };
+  addresses?: Array<{
+    id?: string;
+    addressType?: "HOME" | "WORK" | "OTHER";
+    street?: string;
+    city?: string;
+    state?: string;
+    country?: string;
+    zip?: string;
+    isDefault?: boolean;
+  }>;
+  addressesCount?: number;
   createdAt?: string;
 };
 
@@ -19,7 +35,7 @@ const columns: EntityColumn<UserRecord>[] = [
   {
     key: "profile",
     header: "User",
-    cell: (user) => <div><p className="font-semibold text-slate-800">{user.profile?.name || user.profile?.email || user.id}</p><p className="mt-1 text-[11px] text-slate-400">{user.profile?.contact}</p></div>,
+    cell: (user) => <div><p className="font-semibold text-slate-800">{user.profile?.name || "—"}</p><p className="mt-1 text-[11px] text-slate-400">{user.profile?.contact}</p></div>,
     searchValue: (user) => `${user.profile?.name ?? ""} ${user.profile?.email ?? ""} ${user.profile?.contact ?? ""}`,
   },
   { key: "role", header: "Role", cell: (user) => getEntityName(user.role) || "—", searchValue: (user) => user.role?.name ?? "" },
@@ -32,7 +48,7 @@ export function UsersTable(props: {
   error: string;
   query: string;
   page: number;
-  lastUpdated: string | null;
+  renderCreate: React.ReactNode;
   renderActions: (record: UserRecord) => React.ReactNode;
 }) {
   return <EntityTable {...props} columns={columns} entityLabel="users" route="/users" />;

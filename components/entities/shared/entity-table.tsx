@@ -27,8 +27,8 @@ export function EntityTable<T extends ApiRecord>({
   route,
   query,
   page,
-  lastUpdated,
   renderActions,
+  renderCreate,
 }: {
   records: T[];
   columns: EntityColumn<T>[];
@@ -37,16 +37,16 @@ export function EntityTable<T extends ApiRecord>({
   route: string;
   query: string;
   page: number;
-  lastUpdated: string | null;
   renderActions?: (record: T) => ReactNode;
+  renderCreate?: ReactNode;
 }) {
-  const normalizedQuery = query.trim().toLocaleLowerCase();
+  const normalizedQuery = query.trim().toLowerCase();
   const filtered = normalizedQuery
     ? records.filter((record) =>
         columns
           .map((column) => column.searchValue?.(record) ?? "")
           .join(" ")
-          .toLocaleLowerCase()
+          .toLowerCase()
           .includes(normalizedQuery),
       )
     : records;
@@ -61,10 +61,6 @@ export function EntityTable<T extends ApiRecord>({
       <div className="flex flex-col gap-3 border-b border-line px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <div>
           <h2 className="text-sm font-semibold text-ink">All {entityLabel}</h2>
-          <p className="mt-1 text-xs text-muted">
-            {filtered.length} {filtered.length === 1 ? "record" : "records"}
-            {lastUpdated && ` · Updated ${new Date(lastUpdated).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`}
-          </p>
         </div>
         <div className="flex items-center gap-2">
           <form action={route} method="get" className="flex flex-1 items-center gap-2 sm:flex-none">
@@ -81,10 +77,17 @@ export function EntityTable<T extends ApiRecord>({
             <button type="submit" className="button-secondary h-9">Search</button>
           </form>
           <RefreshButton label={entityLabel} />
-          {hasActions && (
-            <Link href={`${route}#create`} className="button-primary h-9">
-              Add
-            </Link>
+          {renderCreate && (
+            <details className="relative">
+              <summary className="button-primary h-9 cursor-pointer list-none">
+                Add
+              </summary>
+              <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4">
+                <div className="max-h-[90vh] w-[min(620px,100%)] overflow-y-auto rounded-xl border border-line bg-white p-4 shadow-xl">
+                  {renderCreate}
+                </div>
+              </div>
+            </details>
           )}
         </div>
       </div>

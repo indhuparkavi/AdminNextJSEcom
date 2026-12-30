@@ -51,31 +51,27 @@ export async function ProductsPage({
           {first(params.success)}
         </p>
       )}
-      <details id="create" className="mb-5">
-        <summary className="button-primary inline-flex cursor-pointer">
-          Add product
-        </summary>
-        <div className="mt-3">
-          <ProductForm product={null} subcategories={subcategories.records} />
-        </div>
-      </details>
       <ProductsTable
         records={products.records}
         error={products.error}
         query={query}
         page={page}
-        lastUpdated={products.lastUpdated}
+        renderCreate={
+          <ProductForm product={null} subcategories={subcategories.records} />
+        }
         renderActions={(product) => (
           <details className="text-left">
             <summary className="cursor-pointer text-xs font-semibold text-blue-700">
               Edit
             </summary>
-            <div className="absolute z-10 mt-2 w-[min(620px,80vw)] -translate-x-[90%] rounded-xl border border-line bg-white p-3 shadow-xl">
-              <ProductForm
-                product={product}
-                subcategories={subcategories.records}
-                id={product.id}
-              />
+            <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4">
+              <div className="max-h-[90vh] w-[min(620px,100%)] overflow-y-auto rounded-xl border border-line bg-white p-4 shadow-xl">
+                <ProductForm
+                  product={product}
+                  subcategories={subcategories.records}
+                  id={product.id}
+                />
+              </div>
             </div>
           </details>
         )}
