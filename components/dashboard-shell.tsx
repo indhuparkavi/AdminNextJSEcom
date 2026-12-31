@@ -4,13 +4,17 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Boxes,
+  BookOpen,
   Box,
   ChevronLeft,
   ChevronRight,
+  FileText,
   Grid2X2,
   LayoutDashboard,
   MapPin,
   Menu,
+  WalletCards,
+  ShoppingCart,
   Users,
   X,
 } from "lucide-react";
@@ -23,6 +27,11 @@ const navigation = [
   { label: "Products", href: "/products", icon: Boxes },
   { label: "Categories", href: "/categories", icon: Grid2X2 },
   { label: "Warehouses", href: "/warehouses", icon: MapPin },
+  { label: "Stock", href: "/stock", icon: Box },
+  { label: "Orders", href: "/orders", icon: ShoppingCart },
+  { label: "Invoices", href: "/invoices", icon: FileText },
+  { label: "Payments", href: "/payments", icon: WalletCards },
+  { label: "Ledger", href: "/ledger", icon: BookOpen },
   { label: "Units", href: "/units", icon: Box },
   { label: "Users", href: "/users", icon: Users },
 ];

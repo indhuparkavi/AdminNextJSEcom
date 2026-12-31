@@ -2,7 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { mutateServerCollection } from "@/lib/server-api";
+import { getServerRecord, mutateServerCollection } from "@/lib/server-api";
+import {
+  initialOrderStatus,
+  isOrderStatus,
+  isOrderType,
+  normalizeOrderStatus,
+} from "@/lib/order-workflow";
 
 function field(formData: FormData, name: string): string {
   const value = formData.get(name);
@@ -87,6 +93,145 @@ export async function saveProductAction(formData: FormData): Promise<never> {
     variant,
   };
   return finishMutation("/api/products", id ? "PUT" : "POST", id, payload, "/products", id ? "Product updated." : "Product created.");
+}
+
+export async function saveStockAction(formData: FormData): Promise<never> {
+  const id = field(formData, "id") || null;
+  const productId = field(formData, "productId");
+  const locationId = field(formData, "locationId");
+  const status = field(formData, "status");
+  const quantityTotal = Number(field(formData, "quantityTotal"));
+  const quantityAvailable = Number(field(formData, "quantityAvailable"));
+  const quantityReserved = Number(field(formData, "quantityReserved") || "0");
+  const quantityOrdered = Number(field(formData, "quantityOrdered") || "0");
+
+  if (
+    !productId || !locationId || !status ||
+    !field(formData, "quantityTotal") || !field(formData, "quantityAvailable") ||
+    [quantityTotal, quantityAvailable, quantityReserved, quantityOrdered]
+      .some((value) => !Number.isFinite(value) || value < 0) ||
+    quantityAvailable > quantityTotal
+  ) {
+    redirect("/stock?error=Enter%20valid%20stock%2C%20product%2C%20location%2C%20and%20quantities.");
+  }
+
+  const payload = {
+    productId,
+    locationId,
+    status,
+    quantityTotal,
+    quantityAvailable,
+    quantityReserved,
+    quantityOrdered,
+  };
+  return finishMutation("/api/stock", id ? "PUT" : "POST", id, payload, "/stock", id ? "Stock updated." : "Stock created.");
+}
+
+export async function saveOrderAction(formData: FormData): Promise<never> {
+  const id = field(formData, "id") || null;
+  const orderType = field(formData, "orderType");
+  const status = field(formData, "status");
+  const orderedBy = field(formData, "orderedBy");
+  const productId = field(formData, "productId");
+  const quantity = Number(field(formData, "quantity"));
+  const price = Number(field(formData, "price"));
+  const fromLocationId = field(formData, "fromLocationId");
+  const toLocationId = field(formData, "toLocationId");
+  const supplierName = field(formData, "supplierName");
+
+  if (
+    !isOrderStatus(orderType, status) ||
+    (!id &&
+      (!isOrderType(orderType) ||
+        status !== initialOrderStatus(orderType))) ||
+    !orderedBy ||
+    !productId ||
+    !field(formData, "quantity") ||
+    !Number.isInteger(quantity) ||
+    quantity <= 0 ||
+    !field(formData, "price") ||
+    !Number.isInteger(price) ||
+    price <= 0 ||
+    (orderType === "Purchase" && !supplierName)
+  ) {
+    redirect("/orders?error=Enter%20valid%20order%2C%20customer%2C%20product%2C%20quantity%2C%20and%20price%20details.");
+  }
+
+  const payload = {
+    orderType,
+    status,
+    orderedBy,
+    productId,
+    quantity,
+    price,
+    ...(field(formData, "supplierName")
+      ? { supplierName: field(formData, "supplierName") }
+      : {}),
+    ...(fromLocationId ? { fromLocationId } : {}),
+    ...(toLocationId ? { toLocationId } : {}),
+  };
+  return finishMutation(
+    "/api/orders",
+    id ? "PUT" : "POST",
+    id,
+    payload,
+    "/orders",
+    id ? "Order updated." : "Order created.",
+  );
+}
+
+export async function recordPaymentForOrderAction(formData: FormData): Promise<never> {
+  const id = field(formData, "id");
+  const orderType = field(formData, "orderType");
+  const currentStatus = normalizeOrderStatus(field(formData, "currentStatus"));
+  const amount = Number(field(formData, "amount"));
+  const paymentMethod = field(formData, "paymentMethod");
+  const transactionId = field(formData, "transactionId");
+  const submittedInvoiceId = field(formData, "invoiceId");
+  const confirmed = field(formData, "confirmed");
+  if (
+    !id ||
+    currentStatus !== "Confirmed" ||
+    !isOrderStatus(orderType, "Paid") ||
+    !paymentMethod ||
+    !confirmed
+  ) {
+    redirect("/invoices?error=Complete%20the%20payment%20form%20and%20confirm%20before%20recording%20payment.");
+  }
+
+  const orderResult = await getServerRecord<{ price?: number }>(`/api/orders/${encodeURIComponent(id)}`);
+  const expectedAmount = Number(orderResult.record?.price || 0);
+  if (!orderResult.record || !Number.isFinite(amount) || amount <= 0 || (expectedAmount > 0 && amount !== expectedAmount)) {
+    redirect(`/payments/${encodeURIComponent(id)}?error=Enter%20the%20exact%20order%20amount.%20Transaction%20ID%3A%20${encodeURIComponent(transactionId || "Not provided")}`);
+  }
+
+  const invoiceResult = await getServerRecord<{ id?: string }>(`/api/invoices/order/${encodeURIComponent(id)}`);
+  if (!invoiceResult.record?.id) {
+    redirect(`/invoices?error=${encodeURIComponent("No invoice exists for this order.")}`);
+  }
+
+  const invoiceId = invoiceResult.record.id;
+  if (submittedInvoiceId && submittedInvoiceId !== invoiceId) {
+    redirect(`/payments/${encodeURIComponent(id)}?error=${encodeURIComponent("The submitted invoice is not associated with this order.")}`);
+  }
+  const paymentResult = await mutateServerCollection(
+    "/api/payments",
+    "POST",
+    null,
+    {
+      invoiceId,
+      paymentMethod,
+      ...(transactionId ? { transactionId } : {}),
+    },
+  );
+  if (!paymentResult.ok) {
+    redirect(`/invoices?error=${encodeURIComponent(paymentResult.error)}`);
+  }
+
+  revalidatePath("/invoices");
+  revalidatePath("/orders");
+  revalidatePath("/payments");
+  redirect("/invoices?success=Payment%20recorded.");
 }
 
 export async function saveCategoryAction(formData: FormData): Promise<never> {

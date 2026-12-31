@@ -55,19 +55,33 @@ const READ_ENDPOINTS = new Set([
   "/api/users?role=Storekeeper",
   "/api/roles",
   "/api/subCategories",
+  "/api/invoices",
+  "/api/stock",
+  "/api/ledger",
 ]);
 
 const MUTATION_METHODS: Record<string, ReadonlySet<string>> = {
+  "/api/orders": new Set(["POST", "PUT"]),
   "/api/products": new Set(["POST", "PUT"]),
   "/api/categories": new Set(["POST", "PUT", "DELETE"]),
   "/api/units": new Set(["POST", "PUT"]),
   "/api/subCategories": new Set(["POST", "PUT", "DELETE"]),
   "/api/warehouses": new Set(["POST", "PUT"]),
+  "/api/stock": new Set(["POST", "PUT"]),
   "/api/users": new Set(["POST", "PUT", "DELETE"]),
+  "/api/payments": new Set(["POST", "PUT"]),
+  "/api/ledger": new Set(["POST", "PUT"]),
 };
 
 export function isReadableEndpoint(endpoint: string): boolean {
-  return READ_ENDPOINTS.has(endpoint);
+  return (
+    READ_ENDPOINTS.has(endpoint) ||
+    /^\/api\/orders\/[^/]+$/.test(endpoint) ||
+    /^\/api\/orders\/user\/[^/]+$/.test(endpoint) ||
+    /^\/api\/invoices\/[^/]+$/.test(endpoint) ||
+    /^\/api\/invoices\/order\/[^/]+$/.test(endpoint) ||
+    /^\/api\/payments\/invoice\/[^/]+$/.test(endpoint)
+  );
 }
 
 export function isAllowedMutation(endpoint: string, method: string): boolean {
@@ -151,6 +165,28 @@ export async function getServerCollection<T extends ApiRecord = ApiRecord>(
         ? error.message
         : `Could not load ${endpoint}.`,
       lastUpdated: null,
+    };
+  }
+}
+
+export async function getServerRecord<T extends ApiRecord = ApiRecord>(
+  endpoint: string,
+): Promise<{ record: T | null; error: string }> {
+  if (!isReadableEndpoint(endpoint)) {
+    throw new Error(`Unsupported API record: ${endpoint}`);
+  }
+
+  try {
+    const record = await apiRequest<unknown>(endpoint, {}, await requestToken());
+    if (!record || typeof record !== "object" || Array.isArray(record)) {
+      return { record: null, error: "" };
+    }
+    return { record: record as T, error: "" };
+  } catch (error) {
+    await redirectIfUnauthorized(error);
+    return {
+      record: null,
+      error: error instanceof Error ? error.message : `Could not load ${endpoint}.`,
     };
   }
 }
